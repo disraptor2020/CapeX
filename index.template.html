@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DRT Capex Dashboard</title>
+<style>
+/*__FONTS__*/
+/* ===== Brand tokens (PRD section 15) ===== */
+:root{
+  --drt-blue:#0B3D70;
+  --drt-yellow:#FFF200;
+  --drt-dark:#1F2937;
+  --drt-gray:#F3F4F6;
+  --drt-white:#FFFFFF;
+  --drt-border:#D9DEE5;
+  --drt-muted:#5B6573;
+  /* semantic status colours (not CI). Always paired with text label + icon. */
+  --st-green-bg:#DCFCE7; --st-green-fg:#14532D; --st-green-bar:#16A34A;
+  --st-yellow-bg:#FEF3C7; --st-yellow-fg:#78350F; --st-yellow-bar:#D97706;
+  --st-red-bg:#FEE2E2; --st-red-fg:#7F1D1D; --st-red-bar:#DC2626;
+  --st-none-bg:#E5E7EB; --st-none-fg:#374151;
+  --font:'Prompt',system-ui,-apple-system,'Segoe UI','Noto Sans Thai','Leelawadee UI',Tahoma,sans-serif;
+  --radius:12px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:var(--font);background:var(--drt-gray);color:var(--drt-dark);font-size:15px;line-height:1.5}
+button,select,input{font-family:inherit;font-size:inherit}
+a{color:var(--drt-blue)}
+h1,h2,h3{margin:0;line-height:1.3}
+h1{font-size:1.5rem} h2{font-size:1.15rem} h3{font-size:1rem}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+
+/* header */
+.hdr{background:var(--drt-blue);color:#fff;position:sticky;top:0;z-index:10}
+.hdr .wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
+.wordmark{font-weight:600;font-size:1.25rem;letter-spacing:.2px;color:#fff;text-decoration:none;display:flex;align-items:center;gap:8px}
+.wordmark i{display:inline-block;width:10px;height:22px;background:var(--drt-yellow);border-radius:2px}
+.hdr .sub{font-size:.8rem;opacity:.85}
+.spacer{flex:1}
+.seg{display:inline-flex;background:rgba(255,255,255,.14);border-radius:999px;padding:3px}
+.seg button{background:transparent;color:#fff;border:0;padding:5px 12px;border-radius:999px;cursor:pointer;min-height:32px}
+.seg button[aria-pressed="true"]{background:var(--drt-yellow);color:var(--drt-dark);font-weight:600}
+.nav{display:flex;gap:6px;flex-wrap:wrap}
+.nav a{color:#fff;text-decoration:none;padding:6px 12px;border-radius:8px;opacity:.9}
+.nav a.on{background:rgba(255,255,255,.16);opacity:1}
+
+/* generic */
+.card{background:#fff;border:1px solid var(--drt-border);border-radius:var(--radius);padding:16px}
+.muted{color:var(--drt-muted)} .small{font-size:.85rem}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;gap:12px}
+.grid.brands{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.crumbs{font-size:.88rem;margin:4px 0 12px}
+.crumbs a{text-decoration:none}
+.btn{background:var(--drt-blue);color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer;min-height:40px;font-weight:500}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sec{background:#fff;color:var(--drt-blue);border:1px solid var(--drt-blue)}
+.btn.warn{background:#fff;color:#991B1B;border:1px solid #991B1B}
+.btn:focus-visible,.seg button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #2563EB;outline-offset:2px}
+select,input[type=search]{border:1px solid var(--drt-border);border-radius:8px;padding:8px 10px;background:#fff;min-height:40px}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.kpi .lbl{font-size:.78rem;color:var(--drt-muted)}
+.kpi .val{font-size:1.05rem;font-weight:600;font-variant-numeric:tabular-nums;word-break:break-word}
+.big .kpi .val{font-size:1.3rem}
+.bar{height:8px;background:#E5E7EB;border-radius:99px;overflow:hidden;margin-top:10px}
+.bar>span{display:block;height:100%}
+.bar.green>span{background:var(--st-green-bar)} .bar.yellow>span{background:var(--st-yellow-bar)} .bar.red>span,.bar.no_budget>span{background:var(--st-red-bar)}
+
+/* badges: colour + icon + text (NFR-07) */
+.badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 10px;font-size:.8rem;font-weight:500;white-space:nowrap}
+.badge.green{background:var(--st-green-bg);color:var(--st-green-fg)}
+.badge.yellow{background:var(--st-yellow-bg);color:var(--st-yellow-fg)}
+.badge.red,.badge.no_budget{background:var(--st-red-bg);color:var(--st-red-fg)}
+.badge.none{background:var(--st-none-bg);color:var(--st-none-fg)}
+.badge.new{background:#DBEAFE;color:#1E3A8A}
+.neg{color:#991B1B} .pos{color:#14532D}
+.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+
+/* tables */
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{padding:9px 10px;border-bottom:1px solid var(--drt-border);text-align:left;vertical-align:middle}
+th{font-size:.8rem;color:var(--drt-muted);font-weight:500;background:#FAFBFC}
+th.num,td.num{text-align:right}
+.tblwrap{border:1px solid var(--drt-border);border-radius:var(--radius);overflow:hidden;background:#fff}
+.tblscroll{overflow-x:auto}
+tr.link{cursor:pointer} tr.link:hover{background:#F8FAFC}
+tfoot td{font-weight:600;background:#FAFBFC}
+
+/* messages */
+.banner{border-radius:10px;padding:10px 14px;margin:0 0 12px;border:1px solid}
+.banner.info{background:#EFF6FF;border-color:#BFDBFE;color:#1E3A8A}
+.banner.warn{background:var(--st-yellow-bg);border-color:#FCD34D;color:var(--st-yellow-fg)}
+.banner.err{background:var(--st-red-bg);border-color:#FCA5A5;color:var(--st-red-fg)}
+.banner.ok{background:var(--st-green-bg);border-color:#86EFAC;color:var(--st-green-fg)}
+.empty{text-align:center;padding:40px 16px}
+.empty h2{margin-bottom:6px}
+.issues{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto}
+.issues li{padding:6px 0;border-bottom:1px solid var(--drt-border);font-size:.9rem}
+.sev{font-weight:600;margin-right:6px}
+.sev.error{color:#991B1B} .sev.warning{color:#92400E} .sev.info{color:#1E40AF}
+.drop{border:2px dashed var(--drt-border);border-radius:var(--radius);padding:18px;text-align:center;background:#fff}
+.stat{display:flex;flex-direction:column;min-width:90px}
+.stat b{font-size:1.25rem}
+.sr{position:absolute;left:-9999px}
+
+/* charts (pure CSS/HTML, values always printed as text) */
+.chart{margin-top:4px}
+.chart h2{margin-bottom:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--drt-muted);margin:6px 0 10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.cr{padding:7px 0;border-bottom:1px solid #EEF0F3;display:block;color:inherit;text-decoration:none}
+.cr:last-child{border-bottom:0}
+a.cr:hover{background:#F8FAFC}
+.cl{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:.9rem;margin-bottom:3px}
+.cl .nm{font-weight:500;min-width:0;overflow-wrap:anywhere}
+.cb{display:flex;align-items:center;gap:8px;height:14px;margin:2px 0}
+.cb .trk{flex:1;position:relative;height:100%;background:#F1F3F6;border-radius:3px}
+.cb .fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px;min-width:2px}
+.cb .v{font-size:.78rem;min-width:84px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fill.bud{background:#9DB4CE} .fill.act{background:var(--drt-blue)}
+.fill.green{background:var(--st-green-bar)} .fill.yellow{background:var(--st-yellow-bar)} .fill.red,.fill.no_budget{background:var(--st-red-bar)}
+.mark{position:absolute;top:-3px;bottom:-3px;width:0;border-left:2px dashed #374151;opacity:.7}
+.mark.m90{border-left-color:var(--st-yellow-bar)}
+.scrollbox{max-height:440px;overflow:auto;padding-right:4px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chip{border:1px solid var(--drt-border);background:#fff;border-radius:999px;padding:4px 12px;cursor:pointer;min-height:34px}
+.chip[aria-pressed="true"]{background:var(--drt-blue);border-color:var(--drt-blue);color:#fff}
+.share{display:flex;height:26px;border-radius:6px;overflow:hidden;margin:8px 0 6px}
+.share span{display:block;height:100%;min-width:2px}
+.share+.legend i{border-radius:50%}
+@media (min-width:900px){.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}}
+/* mobile: branch table -> stacked rows (NFR-01, US-02) */
+@media (max-width:640px){
+  .wrap{padding:12px}
+  h1{font-size:1.25rem}
+  .kpis{grid-template-columns:1fr 1fr 1fr;gap:4px}
+  .kpi .val{font-size:.92rem}
+  .big .kpi .val{font-size:1rem}
+  table.stack thead{display:none}
+  table.stack,table.stack tbody,table.stack tr,table.stack td,table.stack tfoot{display:block;width:100%}
+  table.stack tr{padding:10px 12px;border-bottom:1px solid var(--drt-border)}
+  table.stack td{border:0;padding:2px 0;display:flex;justify-content:space-between;gap:12px;text-align:right}
+  table.stack td::before{content:attr(data-label);color:var(--drt-muted);font-size:.8rem;text-align:left}
+  table.stack td.first{font-weight:600;justify-content:flex-start;text-align:left}
+  table.stack td.first::before{content:none}
+}
+</style>
+</head>
+<body>
+<header class="hdr">
+  <div class="wrap">
+    <a class="wordmark" href="#/" aria-label="DisRaptor"><i></i>DisRaptor</a>
+    <span class="sub" id="appname"></span>
+    <nav class="nav" id="nav"></nav>
+    <span class="spacer"></span>
+    <div class="seg" id="roleSeg" role="group" aria-label="Role"></div>
+    <div class="seg" id="langSeg" role="group" aria-label="Language"></div>
+  </div>
+</header>
+<main class="wrap" id="app" aria-live="polite"></main>
+<footer class="wrap muted small" id="foot"></footer>
+
+<script>
+'use strict';
+/* =========================================================================
+ * DRT Capex Dashboard - Phase 1 (static, local-only)
+ * Sections: 1 ENUMS/CONFIG  2 CORE (rules+validation)  3 XLSX reader
+ *           4 STORE (the only data-access module)  5 CALC  6 I18N  7 UI
+ * Data model contract = PRD section 11. No network calls anywhere.
+ * ========================================================================= */
+
+/* ---------- 1. ENUMS / CONFIG (single place) ---------- */
+const BRAND_ID = Object.freeze({WAG:'WAG', QW:'QW', JETX_MOTO:'JETX_MOTO'});
+const BATCH_STATUS = Object.freeze({draft:'draft', confirmed:'confirmed', discarded:'discarded'});
+const ROLE = Object.freeze({Executive:'Executive', Accounting:'Accounting'});
+const HEALTH = Object.freeze({green:'green', yellow:'yellow', red:'red', no_budget:'no_budget'});
+const BRANDS = Object.freeze([
+  {brand_id:BRAND_ID.WAG, name_th:'WAG', name_en:'WAG'},
+  {brand_id:BRAND_ID.QW, name_th:'QW', name_en:'QW'},
+  {brand_id:BRAND_ID.JETX_MOTO, name_th:'JetX Moto', name_en:'JetX Moto'}
+]);
+const CONFIG = {
+  warn_ratio: 0.90,          // BR-01: >= this is yellow (editable in one place)
+  over_ratio: 1.00,          // BR-01: > this is red
+  max_file_bytes: 5*1024*1024, // NFR-05 [ASSUMPTION]
+  sheet_budget: 'budget',
+  sheet_actual: 'actual',
+  storage_key: 'drt_capex_v1',
+  prefs_key: 'drt_capex_prefs_v1',
+  schema_version: 1,
+  // header aliases for the branch columns (OQ-2 / OQ-4: to be confirmed with real files)
+  code_aliases: ['branch_code','branch code','รหัสสาขา','รหัส','code'],
+  name_aliases: ['branch_name','branch name','branch','ชื่อสาขา','สาขา','name'],
+  // columns skipped with a warning (NFR-03 no personal data; totals would double count)
+  ignored_patterns: [/contractor|ผู้รับเหมา|phone|tel\b|เบอร์|mobile|email|e-mail|อีเมล|employee|พนักงาน|manager|ผู้จัดการ/i,
+                     /^(total|sum|grand total|รวม|รวมทั้งหมด|ยอดรวม)$/i,
+                     /^(note|notes|remark|remarks|หมายเหตุ|comment)$/i]
+};
+
+/* ---------- 2. CORE: business rules + validation (pure functions) ---------- */
+const EPS = 1e-9;
+/** BR-01 + BR-03. Returns {usage_pct, health_status}. health_status null = show "-" (0/0). */
+function classify(budget, actual){
+  if(budget === 0){
+    if(actual === 0) return {usage_pct:null, health_status:null};          // BR-03: "-"
+    return {usage_pct:null, health_status:HEALTH.no_budget};               // BR-03: red "no budget"
+  }
+  const r = actual / budget;
+  let h;
+  if(r > CONFIG.over_ratio + EPS) h = HEALTH.red;
+  else if(r >= CONFIG.warn_ratio - EPS) h = HEALTH.yellow;
+  else h = HEALTH.green;
+  return {usage_pct:r, health_status:h};
+}
+function normName(s){ return String(s==null?'':s).normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase(); }
+function squash(s){ return normName(s).replace(/[\s\-_.()/\\]+/g,''); }
+function colLetter(i){ let s=''; i++; while(i>0){ const m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=Math.floor((i-1)/26);} return s; }
+const isBlank = v => v===null || v===undefined || (typeof v==='string' && v.trim()==='');
+
+/** Parse one sheet (array of rows) -> header meta + row objects + cell issues. */
+function parseSheet(rows, sheetName, issues){
+  const hi = rows.findIndex(r => r && r.some(c => !isBlank(c)));
+  if(hi < 0){ issues.push({severity:'error', fatal:true, code:'sheet_empty', sheet:sheetName}); return null; }
+  const header = rows[hi];
+  let codeCol=null, nameCol=null; const cats=[]; const seen=new Map();
+  header.forEach((h, j) => {
+    if(isBlank(h)) return;
+    const label = String(h).trim(), low = normName(label);
+    if(codeCol===null && CONFIG.code_aliases.includes(low)) { codeCol=j; return; }
+    if(nameCol===null && CONFIG.name_aliases.includes(low)) { nameCol=j; return; }
+    if(CONFIG.ignored_patterns.some(re => re.test(label))){
+      issues.push({severity:'warning', code:'ignored_column', sheet:sheetName, col:colLetter(j), value:label}); return;
+    }
+    if(seen.has(low)){
+      issues.push({severity:'error', code:'dup_category', sheet:sheetName, col:colLetter(j), value:label}); return;
+    }
+    seen.set(low, j); cats.push({name:label, key:low, col:j});
+  });
+  if(codeCol===null && nameCol===null){ issues.push({severity:'error', fatal:true, code:'no_branch_column', sheet:sheetName}); return null; }
+  if(!cats.length){ issues.push({severity:'error', fatal:true, code:'no_category_columns', sheet:sheetName}); return null; }
+  const out = [];
+  for(let i=hi+1;i<rows.length;i++){
+    const r = rows[i] || [];
+    if(!r.some(c => !isBlank(c))) continue;                                // skip empty rows
+    const xr = i+1;
+    const code = codeCol!==null && !isBlank(r[codeCol]) ? String(r[codeCol]).trim() : '';
+    const name = nameCol!==null && !isBlank(r[nameCol]) ? String(r[nameCol]).trim().replace(/\s+/g,' ') : '';
+    const values = {};
+    for(const c of cats){
+      const v = r[c.col];
+      if(isBlank(v)){ values[c.key]=0; issues.push({severity:'warning', code:'cell_empty', sheet:sheetName, row:xr, col:colLetter(c.col), value:c.name}); }   // BR-07
+      else if(typeof v !== 'number' || !isFinite(v)){ values[c.key]=0; issues.push({severity:'error', code:'cell_not_number', sheet:sheetName, row:xr, col:colLetter(c.col), value:String(v)}); } // BR-06
+      else if(v < 0){ values[c.key]=0; issues.push({severity:'error', code:'cell_negative', sheet:sheetName, row:xr, col:colLetter(c.col), value:String(v)}); }          // BR-06
+      else values[c.key]=v;
+    }
+    out.push({row:xr, code, name, values});
+  }
+  return {codeCol, nameCol, cats, rows:out};
+}
+
+/**
+ * Validate + merge the budget/actual sheets for one brand.
+ * sheets = {budget: any[][]|null, actual: any[][]|null}
+ * existing = {branches:[branch], categories:[category]} of that brand (for new/changed detection)
+ * Returns {fatal, issues, rows, categories, counts}. rows[] = merged branch rows.
+ */
+function analyzeSheets(sheets, existing){
+  existing = existing || {branches:[], categories:[]};
+  const issues = [];
+  if(!sheets.budget) issues.push({severity:'error', fatal:true, code:'sheet_missing', sheet:CONFIG.sheet_budget});
+  if(!sheets.actual) issues.push({severity:'error', fatal:true, code:'sheet_missing', sheet:CONFIG.sheet_actual});
+  if(issues.length) return finish(true);
+  const B = parseSheet(sheets.budget, CONFIG.sheet_budget, issues);
+  const A = parseSheet(sheets.actual, CONFIG.sheet_actual, issues);
+  if(!B || !A) return finish(true);
+
+  // BR (branch matching): branch_code if the file has it in both sheets, else branch_name (OQ-2)
+  const mode = (B.codeCol!==null && A.codeCol!==null) ? 'code' : ((B.nameCol!==null && A.nameCol!==null) ? 'name' : null);
+  if(!mode){ issues.push({severity:'error', fatal:true, code:'branch_key_mismatch'}); return finish(true); }
+  const keyOf = (r, sheet) => {
+    if(mode==='code'){ if(!r.code){ issues.push({severity:'error', code:'branch_key_empty', sheet, row:r.row, value:'branch_code'}); return null; } return r.code.toLowerCase(); }
+    if(!r.name){ issues.push({severity:'error', code:'branch_key_empty', sheet, row:r.row, value:'branch_name'}); return null; }
+    return normName(r.name);
+  };
+  const toMap = (S, sheet) => { const m = new Map(); for(const r of S.rows){ const k=keyOf(r, sheet); if(k===null) continue;
+      if(m.has(k)) issues.push({severity:'error', code:'dup_branch', sheet, row:r.row, value:r.code||r.name}); else m.set(k, r); } return m; };
+  const mb = toMap(B, CONFIG.sheet_budget), ma = toMap(A, CONFIG.sheet_actual);
+  if(!mb.size && !ma.size){ issues.push({severity:'error', fatal:true, code:'no_data_rows'}); return finish(true); }
+
+  // categories (BR-08: read from file, union of both sheets)
+  const catMap = new Map();
+  for(const c of B.cats) catMap.set(c.key, {name:c.name, inB:true, inA:false});
+  for(const c of A.cats){ const e = catMap.get(c.key); if(e) e.inA = true; else catMap.set(c.key, {name:c.name, inB:false, inA:true}); }
+  for(const [k,e] of catMap){
+    if(!e.inB) issues.push({severity:'warning', code:'category_one_sheet', sheet:CONFIG.sheet_budget, value:e.name});
+    else if(!e.inA) issues.push({severity:'warning', code:'category_one_sheet', sheet:CONFIG.sheet_actual, value:e.name});
+  }
+  const exCats = new Set(existing.categories.map(c => normName(c.category_name)));
+  if(exCats.size){
+    const added = [...catMap.entries()].filter(([k]) => !exCats.has(k)).map(([,e]) => e.name);
+    const gone = existing.categories.filter(c => !catMap.has(normName(c.category_name))).map(c => c.category_name);
+    if(added.length) issues.push({severity:'info', code:'categories_added', value:added.join(', ')});
+    if(gone.length) issues.push({severity:'info', code:'categories_missing', value:gone.join(', ')});
+  }
+
+  // merge by branch key (BR-10: one-sided branch -> warning, missing side = 0)
+  const keys = [...new Set([...mb.keys(), ...ma.keys()])];
+  const exByKey = new Map(existing.branches.map(b => [mode==='code' ? String(b.branch_code||'').toLowerCase() : normName(b.branch_name), b]));
+  const exSquash = new Map(existing.branches.map(b => [squash(b.branch_name), b]));
+  const merged = [];
+  for(const k of keys){
+    const rb = mb.get(k), ra = ma.get(k), any = rb || ra;
+    if(!rb) issues.push({severity:'warning', code:'branch_one_sheet', sheet:CONFIG.sheet_budget, value:any.name||any.code});
+    if(!ra) issues.push({severity:'warning', code:'branch_one_sheet', sheet:CONFIG.sheet_actual, value:any.name||any.code});
+    const lines = {};
+    for(const [ck, e] of catMap){ lines[ck] = {category_name:e.name, budget_amount: rb && rb.values[ck] || 0, actual_amount: ra && ra.values[ck] || 0}; }
+    const match = exByKey.get(k) || null;
+    const branch_name = (rb && rb.name) || (ra && ra.name) || '';
+    const branch_code = (rb && rb.code) || (ra && ra.code) || null;
+    if(match){
+      if(mode==='code' && branch_name && normName(match.branch_name) !== normName(branch_name))
+        issues.push({severity:'warning', code:'branch_renamed', value:match.branch_name+' → '+branch_name});
+    } else {
+      const sq = exSquash.get(squash(branch_name));
+      if(mode==='name' && sq) issues.push({severity:'warning', code:'branch_similar', value:branch_name+' ≈ '+sq.branch_name});
+    }
+    merged.push({key:k, branch_code, branch_name: branch_name || branch_code, is_new:!match, matched_branch_id: match?match.branch_id:null, lines});
+  }
+  return finish(false, merged, [...catMap.entries()].map(([k,e]) => ({key:k, category_name:e.name})), mode);
+
+  function finish(fatal, rows, categories, mode){
+    const counts = {error:0, warning:0, info:0};
+    issues.forEach(i => counts[i.severity]++);
+    return {fatal, issues, rows: rows||[], categories: categories||[], mode: mode||null, counts,
+            branch_count:(rows||[]).length, new_branch_count:(rows||[]).filter(r=>r.is_new).length};
+  }
+}
+
+/* ---------- 3. XLSX reader (no library; zip + DecompressionStream, all local) ---------- */
+async function unzip(buf){
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let eocd = -1;
+  for(let i=u8.length-22; i>=Math.max(0,u8.length-65557); i--){ if(dv.getUint32(i,true)===0x06054b50){ eocd=i; break; } }
+  if(eocd<0) throw new Error('not_zip');
+  const count = dv.getUint16(eocd+10,true); let p = dv.getUint32(eocd+16,true);
+  const entries = {}; const dec = new TextDecoder();
+  for(let k=0;k<count;k++){
+    if(dv.getUint32(p,true)!==0x02014b50) throw new Error('not_zip');
+    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true), nlen=dv.getUint16(p+28,true),
+          elen=dv.getUint16(p+30,true), clen=dv.getUint16(p+32,true), lho=dv.getUint32(p+42,true);
+    entries[dec.decode(u8.subarray(p+46,p+46+nlen))] = {method, csize, lho};
+    p += 46+nlen+elen+clen;
+  }
+  return async function get(name){
+    const e = entries[name]; if(!e) return null;
+    const start = e.lho+30+dv.getUint16(e.lho+26,true)+dv.getUint16(e.lho+28,true);
+    const data = u8.subarray(start, start+e.csize);
+    if(e.method===0) return dec.decode(data);
+    if(e.method!==8) throw new Error('not_zip');
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return dec.decode(await new Response(stream).arrayBuffer());
+  };
+}
+function xmlDoc(text){
+  const d = new DOMParser().parseFromString(text, 'application/xml');
+  if(d.getElementsByTagName('parsererror').length) throw new Error('not_zip');
+  return d;
+}
+const els = (node, name) => Array.from(node.getElementsByTagNameNS('*', name));
+function colIdx(ref){ const m=/^([A-Z]+)/.exec(ref||''); if(!m) return -1; let n=0; for(const ch of m[1]) n=n*26+ch.charCodeAt(0)-64; return n-1; }
+
+/** Reads an .xlsx ArrayBuffer -> {sheetName: any[][]} (numbers stay numbers, text stays text, blank = null) */
+async function readXlsx(buf){
+  const get = await unzip(buf);
+  const wbXml = await get('xl/workbook.xml'); if(!wbXml) throw new Error('not_zip');
+  const wb = xmlDoc(wbXml);
+  const rels = {}; const relXml = await get('xl/_rels/workbook.xml.rels');
+  if(relXml) els(xmlDoc(relXml),'Relationship').forEach(r => { rels[r.getAttribute('Id')] = r.getAttribute('Target'); });
+  const shared = []; const ssXml = await get('xl/sharedStrings.xml');
+  if(ssXml) els(xmlDoc(ssXml),'si').forEach(si => shared.push(els(si,'t').map(t => t.textContent).join('')));
+  const out = {};
+  for(const s of els(wb,'sheet')){
+    const name = s.getAttribute('name');
+    const rid = s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id') || s.getAttribute('r:id');
+    let target = rels[rid]; if(!target) continue;
+    target = target.startsWith('/') ? target.slice(1) : 'xl/'+target;
+    const sx = await get(target); if(!sx) continue;
+    const rows = []; let seq = -1;
+    for(const rowEl of els(xmlDoc(sx),'row')){
+      const rn = rowEl.getAttribute('r'); seq = rn ? parseInt(rn,10)-1 : seq+1;
+      const arr = rows[seq] || (rows[seq] = []);
+      let cseq = -1;
+      for(const c of els(rowEl,'c')){
+        const ci = c.getAttribute('r') ? colIdx(c.getAttribute('r')) : cseq+1; cseq = ci;
+        const t = c.getAttribute('t'); const vEl = els(c,'v')[0]; const v = vEl ? vEl.textContent : null;
+        let val = null;
+        if(t==='s') val = v===null ? null : shared[parseInt(v,10)];
+        else if(t==='inlineStr') val = els(c,'t').map(x=>x.textContent).join('');
+        else if(t==='str' || t==='e') val = v;
+        else if(t==='b') val = v==='1' ? 'TRUE' : 'FALSE';
+        else val = (v===null || v==='') ? null : Number(v);
+        arr[ci] = val===undefined ? null : val;
+      }
+    }
+    for(let i=0;i<rows.length;i++) rows[i] = rows[i] ? Array.from(rows[i], x => x===undefined?null:x) : [];
+    out[name] = rows;
+  }
+  return out;
+}
+/** pick budget/actual sheets by name (case/space-insensitive) */
+function pickSheets(all){
+  const find = n => { const k = Object.keys(all).find(x => normName(x)===n); return k ? all[k] : null; };
+  return {budget: find(CONFIG.sheet_budget), actual: find(CONFIG.sheet_actual), names:Object.keys(all)};
+}
+
+/* ---------- 4. STORE: the ONLY module that touches storage (swap for API later) ---------- */
+const Store = (() => {
+  let state = null;
+  const blank = () => ({schema_version:CONFIG.schema_version, brands:BRANDS.map(b=>({...b})), branches:[], categories:[], capex_lines:[], import_batches:[], draft_payloads:{}});
+  let seq = 0;
+  const newId = p => p+'-'+Date.now().toString(36)+(seq++).toString(36)+Math.random().toString(36).slice(2,6);
+  const persist = () => { try{ localStorage.setItem(CONFIG.storage_key, JSON.stringify(state)); }catch(e){ console.warn('persist failed', e); } };
+  function init(){
+    try{ const raw = localStorage.getItem(CONFIG.storage_key); state = raw ? JSON.parse(raw) : blank(); }catch(e){ state = blank(); }
+    if(!state || state.schema_version!==CONFIG.schema_version) state = blank();
+    state.brands = BRANDS.map(b=>({...b}));
+    return api;
+  }
+  const batchById = id => state.import_batches.find(b => b.batch_id===id);
+  const api = {
+    init,
+    brands: () => state.brands,
+    branches: brand => state.branches.filter(b => b.brand_id===brand),
+    categories: brand => state.categories.filter(c => c.brand_id===brand),
+    /** BR-02/BR-05: only lines of confirmed batches are ever visible to dashboards */
+    confirmedLines: () => state.capex_lines.filter(l => { const b = batchById(l.batch_id); return b && b.status===BATCH_STATUS.confirmed; }),
+    batches: () => state.import_batches.slice().sort((a,b)=>b.imported_at.localeCompare(a.imported_at)),
+    draftFor: brand => state.import_batches.find(b => b.brand_id===brand && b.status===BATCH_STATUS.draft) || null,
+    draftPayload: id => state.draft_payloads[id] || null,
+    lastConfirmedAt: brand => state.import_batches.filter(b => b.brand_id===brand && b.status===BATCH_STATUS.confirmed).map(b=>b.confirmed_at).sort().pop() || null,
+    hasConfirmedData: () => state.capex_lines.length>0,
+    existingFor: brand => ({branches:api.branches(brand), categories:api.categories(brand)}),
+
+    /** FR-04: create a draft batch (BR-04: new batch = draft; older draft of same brand is discarded) */
+    createDraft(brand_id, file_name, analysis){
+      state.import_batches.filter(b => b.brand_id===brand_id && b.status===BATCH_STATUS.draft).forEach(b => { b.status=BATCH_STATUS.discarded; delete state.draft_payloads[b.batch_id]; });
+      const batch = {batch_id:newId('batch'), brand_id, file_name, imported_at:new Date().toISOString(), status:BATCH_STATUS.draft,
+        branch_count:analysis.branch_count, error_count:analysis.counts.error, warning_count:analysis.counts.warning, confirmed_at:null};
+      state.import_batches.push(batch);
+      state.draft_payloads[batch.batch_id] = {rows:analysis.rows, categories:analysis.categories, issues:analysis.issues, mode:analysis.mode, new_branch_count:analysis.new_branch_count};
+      persist(); return batch;
+    },
+    /** draft -> confirmed. Updates only branches present in the file (BR-04); adds new categories (BR-08). */
+    confirmDraft(batch_id){
+      const batch = batchById(batch_id), p = state.draft_payloads[batch_id];
+      if(!batch || batch.status!==BATCH_STATUS.draft || !p) throw new Error('no_draft');
+      if(batch.error_count>0) throw new Error('has_errors');
+      const brand = batch.brand_id;
+      const catId = {};
+      for(const c of p.categories){
+        let ex = state.categories.find(x => x.brand_id===brand && normName(x.category_name)===c.key);
+        if(!ex){ ex = {category_id:newId('cat'), brand_id:brand, category_name:c.category_name}; state.categories.push(ex); }
+        catId[c.key] = ex.category_id;
+      }
+      for(const r of p.rows){
+        let br = r.matched_branch_id && state.branches.find(b => b.branch_id===r.matched_branch_id);
+        if(!br){ br = {branch_id:newId('br'), brand_id:brand, branch_code:r.branch_code||null, branch_name:r.branch_name}; state.branches.push(br); }
+        else { br.branch_name = r.branch_name || br.branch_name; if(r.branch_code) br.branch_code = r.branch_code; }
+        state.capex_lines = state.capex_lines.filter(l => l.branch_id!==br.branch_id);   // replace only this branch
+        for(const [ck, ln] of Object.entries(r.lines))
+          state.capex_lines.push({branch_id:br.branch_id, category_id:catId[ck], budget_amount:ln.budget_amount, actual_amount:ln.actual_amount, batch_id});
+      }
+      batch.status = BATCH_STATUS.confirmed; batch.confirmed_at = new Date().toISOString();
+      delete state.draft_payloads[batch_id];
+      persist(); return batch;
+    },
+    discardDraft(batch_id){
+      const b = batchById(batch_id); if(!b || b.status!==BATCH_STATUS.draft) return;
+      b.status = BATCH_STATUS.discarded; delete state.draft_payloads[batch_id]; persist();
+    },
+    exportJSON: () => JSON.stringify({...state, exported_at:new Date().toISOString()}, null, 1),
+    importJSON(text){
+      const d = JSON.parse(text);
+      const ok = d && d.schema_version===CONFIG.schema_version && ['branches','categories','capex_lines','import_batches'].every(k => Array.isArray(d[k]));
+      if(!ok) throw new Error('bad_backup');
+      state = {...blank(), ...d, brands:BRANDS.map(b=>({...b})), draft_payloads:d.draft_payloads||{}}; delete state.exported_at; persist();
+    },
+    reset(){ state = blank(); persist(); }
+  };
+  return api;
+})();
+
+/* ---------- 5. CALC: derived values only (never stored) ---------- */
+const Calc = {
+  total(items){ const budget = items.reduce((s,x)=>s+x.budget,0), actual = items.reduce((s,x)=>s+x.actual,0);
+    return {budget, actual, variance:actual-budget, ...classify(budget, actual)}; },
+  /** per-branch rows of one brand (confirmed data only) */
+  branches(brand){
+    const lines = Store.confirmedLines(); const cats = new Map(Store.categories(brand).map(c=>[c.category_id,c]));
+    return Store.branches(brand).map(b => {
+      const ls = lines.filter(l => l.branch_id===b.branch_id).map(l => ({category: cats.get(l.category_id), budget:l.budget_amount, actual:l.actual_amount, variance:l.actual_amount-l.budget_amount, ...classify(l.budget_amount,l.actual_amount)}));
+      return {branch:b, lines:ls, ...Calc.total(ls)};
+    }).filter(x => x.lines.length);
+  },
+  brand(brand){ const bs = Calc.branches(brand); return {brand, branches:bs, ...Calc.total(bs), last:Store.lastConfirmedAt(brand)}; },
+  /** BR-09: all-brand total is summed from branch totals only, never by category */
+  all(){ const per = Store.brands().map(b => Calc.brand(b.brand_id)); return {per, ...Calc.total(per)}; }
+};
+
+/* ---------- 6. I18N ---------- */
+const I18N = {
+ th:{
+  app:'Capex ขยายสาขา', nav_overview:'ภาพรวม', nav_import:'นำเข้าข้อมูล', role_Executive:'ผู้บริหาร', role_Accounting:'บัญชี (AC)',
+  all_brands:'ทุกแบรนด์', budget:'งบที่ตั้ง', actual:'ค่าใช้จ่ายจริง', variance:'ส่วนต่าง', usage:'ใช้งบ', branches:'สาขา', branch:'สาขา', category:'หมวด', brand:'แบรนด์',
+  total:'รวม', last_data:'ข้อมูลล่าสุด', no_confirmed_brand:'ยังไม่มีข้อมูลที่ยืนยัน', open:'ดูรายสาขา', thb:'บาท',
+  h_green:'ปกติ', h_yellow:'ใกล้เกินงบ', h_red:'เกินงบ', h_no_budget:'ไม่มีงบ', h_none:'-',
+  overview_title:'ภาพรวม Capex ทุกแบรนด์', empty_title:'ยังไม่มีข้อมูลที่ยืนยัน', empty_body:'ยังไม่มีข้อมูล Capex ที่ผ่านการยืนยันในเบราว์เซอร์เครื่องนี้ (ข้อมูลเก็บเฉพาะเครื่องนี้ ยังไม่แชร์ข้ามเครื่อง) ให้ฝ่ายบัญชีนำเข้าและยืนยันข้อมูลก่อน',
+  ch_brand_title:'งบ vs จริง แยกตามแบรนด์', ch_share_title:'สัดส่วนค่าใช้จ่ายจริงแยกแบรนด์', ch_usage_title:'การใช้งบรายสาขา (% ของงบ)', ch_branch_title:'งบ vs จริง รายสาขา', ch_cat_title:'งบ vs จริง รายหมวด',
+  ch_budget:'งบที่ตั้ง', ch_actual:'จริง', ch_line90:'เส้น 90%', ch_line100:'เส้น 100%', ch_all:'ทุกแบรนด์', ch_top:'แสดง 10 อันดับแรก', ch_showall:'แสดงทั้งหมด ({n})', ch_hide:'ย่อ', ch_share_of:'{pct}% ของจริงรวม',
+  empty_acc_hint:'ไปที่หน้า "นำเข้าข้อมูล" เพื่อเริ่มต้น', go_import:'ไปหน้านำเข้าข้อมูล',
+  pending_banner:'{brand}: มี draft รอยืนยัน ({file})', review:'ตรวจสอบ',
+  back_overview:'ภาพรวม', search:'ค้นหาสาขา', sort:'เรียงตาม', sort_usage:'% ใช้งบ (มากไปน้อย)', sort_variance:'ส่วนต่าง (มากไปน้อย)', sort_name:'ชื่อสาขา',
+  no_branches:'ไม่พบสาขา', no_budget_label:'ไม่มีงบ', branch_code:'รหัสสาขา', count_branches:'{n} สาขา', count_over:'เกินงบ {n}', count_near:'ใกล้เกิน {n}',
+  import_title:'นำเข้าข้อมูล Capex (ฝ่ายบัญชี)', pick_brand:'เลือกแบรนด์', pick_file:'เลือกไฟล์ .xlsx (ต้องมีชีต budget และ actual)', reading:'กำลังอ่านไฟล์...',
+  only_accounting:'หน้านี้สำหรับฝ่ายบัญชี สลับเป็นมุมมอง "บัญชี (AC)" เพื่อนำเข้าข้อมูล',
+  rejected:'ไฟล์ถูกปฏิเสธ — ยังไม่มีการนำเข้า', preview:'ตัวอย่างก่อนยืนยัน (draft)', confirm:'ยืนยันข้อมูล', discard:'ยกเลิก draft',
+  confirm_blocked:'ยืนยันไม่ได้จนกว่าจะแก้ error ในไฟล์แล้วอัปโหลดใหม่', confirmed_ok:'ยืนยันแล้ว — ผู้บริหารเห็นข้อมูลชุดนี้แล้ว', discarded_ok:'ยกเลิก draft แล้ว',
+  s_file:'ไฟล์', s_branches:'สาขา', s_new:'สาขาใหม่', s_cats:'หมวด', s_errors:'Error', s_warnings:'Warning', new_tag:'ใหม่',
+  sev_error:'Error', sev_warning:'Warning', sev_info:'Info', issues:'รายการตรวจพบ', more_issues:'และอีก {n} รายการ', no_issues:'ไม่พบปัญหา',
+  data_tools:'เครื่องมือข้อมูล (เครื่องนี้)', export_json:'ส่งออกสำรอง JSON', import_json:'นำเข้าสำรอง JSON', load_sample:'โหลดข้อมูลตัวอย่าง (ปลอม)', clear_all:'ล้างข้อมูลทั้งหมด',
+  sample_note:'ข้อมูลตัวอย่างเป็นตัวเลขสมมติ ใช้ทดสอบหน้าจอเท่านั้น', confirm_clear:'ล้างข้อมูลทั้งหมดในเบราว์เซอร์นี้? ย้อนกลับไม่ได้', confirm_restore:'การนำเข้าสำรองจะแทนที่ข้อมูลทั้งหมดในเครื่องนี้ ดำเนินการต่อ?',
+  restore_ok:'นำเข้าข้อมูลสำรองแล้ว', restore_bad:'ไฟล์สำรองไม่ถูกต้อง', sample_loaded:'โหลดข้อมูลตัวอย่างแล้ว',
+  local_note:'ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น ไม่ซิงก์ข้ามเครื่อง การล้างเบราว์เซอร์ทำให้ข้อมูลหาย — แนะนำส่งออกสำรอง JSON',
+  role_note:'การสลับมุมมองไม่ใช่ระบบรักษาความปลอดภัย (v1 ไม่มี login)',
+  other_draft:'มี draft ค้างอยู่ของแบรนด์นี้ การอัปโหลดใหม่จะแทนที่ draft เดิม',
+  /* validation messages */
+  m_sheet_missing:'ไม่พบชีต "{sheet}" (ชีตที่คาดหวัง: budget และ actual; พบ: {found})',
+  m_sheet_empty:'ชีต "{sheet}" ว่างเปล่า',
+  m_no_branch_column:'ชีต "{sheet}" ไม่มีคอลัมน์สาขา (หัวคอลัมน์ที่รองรับ: branch_code / รหัสสาขา / branch_name / ชื่อสาขา / สาขา)',
+  m_no_category_columns:'ชีต "{sheet}" ไม่มีคอลัมน์หมวด',
+  m_branch_key_mismatch:'ชีต budget และ actual ไม่มีคอลัมน์สาขาแบบเดียวกัน (ต้องมี branch_code ทั้งสองชีต หรือ branch_name ทั้งสองชีต)',
+  m_no_data_rows:'ไม่พบแถวข้อมูลสาขา',
+  m_not_xlsx:'ไฟล์ไม่ใช่ .xlsx ที่อ่านได้', m_too_big:'ไฟล์ใหญ่เกิน 5 MB',
+  m_ignored_column:'ชีต "{sheet}" คอลัมน์ {col} "{value}" ถูกข้าม (คอลัมน์รวม/หมายเหตุ/ข้อมูลบุคคล ไม่นำเข้า)',
+  m_dup_category:'ชีต "{sheet}" คอลัมน์ {col}: ชื่อหมวดซ้ำ "{value}"',
+  m_cell_not_number:'ชีต "{sheet}" แถว {row} คอลัมน์ {col}: ค่าไม่ใช่ตัวเลข ("{value}")',
+  m_cell_negative:'ชีต "{sheet}" แถว {row} คอลัมน์ {col}: ค่าติดลบ ({value})',
+  m_cell_empty:'ชีต "{sheet}" แถว {row} คอลัมน์ {col} ("{value}"): เซลล์ว่าง นับเป็น 0',
+  m_branch_key_empty:'ชีต "{sheet}" แถว {row}: ไม่มี {value}',
+  m_dup_branch:'ชีต "{sheet}" แถว {row}: สาขาซ้ำในไฟล์ "{value}"',
+  m_branch_one_sheet:'สาขา "{value}" ไม่มีในชีต {sheet} — ใช้ค่า 0',
+  m_category_one_sheet:'หมวด "{value}" ไม่มีในชีต {sheet} — ใช้ค่า 0',
+  m_categories_added:'หมวดใหม่ที่จะเพิ่ม: {value}', m_categories_missing:'หมวดเดิมที่ไม่อยู่ในไฟล์นี้: {value}',
+  m_branch_renamed:'ชื่อสาขาเปลี่ยน: {value}', m_branch_similar:'ชื่อสาขาคล้ายสาขาเดิม อาจซ้ำ: {value}',
+ },
+ en:{
+  app:'Branch Expansion Capex', nav_overview:'Overview', nav_import:'Import', role_Executive:'Executive', role_Accounting:'Accounting (AC)',
+  all_brands:'All brands', budget:'Budget', actual:'Actual', variance:'Variance', usage:'Used', branches:'Branches', branch:'Branch', category:'Category', brand:'Brand',
+  total:'Total', last_data:'Last data', no_confirmed_brand:'No confirmed data yet', open:'View branches', thb:'THB',
+  h_green:'On track', h_yellow:'Near budget', h_red:'Over budget', h_no_budget:'No budget', h_none:'-',
+  overview_title:'Capex overview — all brands', empty_title:'No confirmed data yet', empty_body:'No confirmed Capex data in this browser (data is stored on this device only and is not shared across devices). Accounting needs to import and confirm data first.',
+  ch_brand_title:'Budget vs actual by brand', ch_share_title:'Share of actual spend by brand', ch_usage_title:'Budget usage by branch (% of budget)', ch_branch_title:'Budget vs actual by branch', ch_cat_title:'Budget vs actual by category',
+  ch_budget:'Budget', ch_actual:'Actual', ch_line90:'90% line', ch_line100:'100% line', ch_all:'All brands', ch_top:'Show top 10', ch_showall:'Show all ({n})', ch_hide:'Collapse', ch_share_of:'{pct}% of total actual',
+  empty_acc_hint:'Go to the Import page to get started', go_import:'Go to Import',
+  pending_banner:'{brand}: a draft is waiting for confirmation ({file})', review:'Review',
+  back_overview:'Overview', search:'Search branches', sort:'Sort by', sort_usage:'% used (high to low)', sort_variance:'Variance (high to low)', sort_name:'Branch name',
+  no_branches:'No branches found', no_budget_label:'No budget', branch_code:'Branch code', count_branches:'{n} branches', count_over:'{n} over', count_near:'{n} near',
+  import_title:'Import Capex data (Accounting)', pick_brand:'Choose brand', pick_file:'Choose an .xlsx file (needs "budget" and "actual" sheets)', reading:'Reading file...',
+  only_accounting:'This page is for Accounting. Switch to the "Accounting (AC)" view to import data.',
+  rejected:'File rejected — nothing was imported', preview:'Preview before confirming (draft)', confirm:'Confirm data', discard:'Discard draft',
+  confirm_blocked:'Cannot confirm until the errors are fixed in the file and it is uploaded again', confirmed_ok:'Confirmed — executives can now see this data', discarded_ok:'Draft discarded',
+  s_file:'File', s_branches:'Branches', s_new:'New branches', s_cats:'Categories', s_errors:'Errors', s_warnings:'Warnings', new_tag:'New',
+  sev_error:'Error', sev_warning:'Warning', sev_info:'Info', issues:'Findings', more_issues:'and {n} more', no_issues:'No issues found',
+  data_tools:'Data tools (this device)', export_json:'Export JSON backup', import_json:'Import JSON backup', load_sample:'Load sample data (fake)', clear_all:'Clear all data',
+  sample_note:'Sample data is made-up and for screen testing only', confirm_clear:'Clear all data in this browser? This cannot be undone.', confirm_restore:'Importing a backup replaces all data on this device. Continue?',
+  restore_ok:'Backup imported', restore_bad:'Invalid backup file', sample_loaded:'Sample data loaded',
+  local_note:'Data lives in this browser only and does not sync across devices. Clearing the browser loses it — export a JSON backup regularly.',
+  role_note:'The view switch is not security (v1 has no login)',
+  other_draft:'This brand already has a pending draft. Uploading again replaces it.',
+  m_sheet_missing:'Sheet "{sheet}" not found (expected: budget and actual; found: {found})',
+  m_sheet_empty:'Sheet "{sheet}" is empty',
+  m_no_branch_column:'Sheet "{sheet}" has no branch column (supported headers: branch_code / รหัสสาขา / branch_name / ชื่อสาขา / สาขา)',
+  m_no_category_columns:'Sheet "{sheet}" has no category columns',
+  m_branch_key_mismatch:'budget and actual sheets do not share a branch column (need branch_code in both, or branch_name in both)',
+  m_no_data_rows:'No branch rows found',
+  m_not_xlsx:'Not a readable .xlsx file', m_too_big:'File is larger than 5 MB',
+  m_ignored_column:'Sheet "{sheet}" column {col} "{value}" skipped (total/note/personal-data columns are not imported)',
+  m_dup_category:'Sheet "{sheet}" column {col}: duplicate category "{value}"',
+  m_cell_not_number:'Sheet "{sheet}" row {row} column {col}: not a number ("{value}")',
+  m_cell_negative:'Sheet "{sheet}" row {row} column {col}: negative value ({value})',
+  m_cell_empty:'Sheet "{sheet}" row {row} column {col} ("{value}"): empty cell, treated as 0',
+  m_branch_key_empty:'Sheet "{sheet}" row {row}: missing {value}',
+  m_dup_branch:'Sheet "{sheet}" row {row}: duplicate branch "{value}"',
+  m_branch_one_sheet:'Branch "{value}" is not in the {sheet} sheet — using 0',
+  m_category_one_sheet:'Category "{value}" is not in the {sheet} sheet — using 0',
+  m_categories_added:'New categories to be added: {value}', m_categories_missing:'Existing categories not in this file: {value}',
+  m_branch_renamed:'Branch renamed: {value}', m_branch_similar:'Branch name looks like an existing one (possible duplicate): {value}',
+ }
+};
+
+/* ---------- 7. UI ---------- */
+const ui = {role:ROLE.Executive, lang:'th', importBrand:BRAND_ID.WAG, rejection:null, previewBatch:null, loading:false, notice:null, search:'', sort:'usage', chartBrand:'ALL', showAll:false};
+try{ Object.assign(ui, JSON.parse(localStorage.getItem(CONFIG.prefs_key)||'{}')); }catch(e){}
+if(!Object.values(ROLE).includes(ui.role)) ui.role = ROLE.Executive;
+if(!I18N[ui.lang]) ui.lang = 'th';
+const savePrefs = () => { try{ localStorage.setItem(CONFIG.prefs_key, JSON.stringify({role:ui.role, lang:ui.lang, importBrand:ui.importBrand})); }catch(e){} };
+
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const t = (k, p) => { let s = (I18N[ui.lang][k] ?? I18N.th[k] ?? k); if(p) for(const [a,b] of Object.entries(p)) s = s.split('{'+a+'}').join(b); return s; };
+const nf = new Intl.NumberFormat('en-US', {maximumFractionDigits:0});
+const fmt = n => nf.format(Math.round(n));
+const fmtSigned = n => (n>0?'+':n<0?'−':'') + fmt(Math.abs(n));
+const fmtPct = p => p==null ? '-' : (p*100).toFixed(1)+'%';
+const brandName = id => { const b = BRANDS.find(x=>x.brand_id===id); return b ? (ui.lang==='th'?b.name_th:b.name_en) : id; };
+const fmtDT = iso => { if(!iso) return '-'; const d = new Date(iso); return d.toLocaleString(ui.lang==='th'?'th-TH':'en-GB', {dateStyle:'medium', timeStyle:'short'}); };
+const ICON = {green:'✓', yellow:'!', red:'✕', no_budget:'✕', none:'–'};
+const badge = h => { const k = h || 'none'; return `<span class="badge ${k}"><span aria-hidden="true">${ICON[k]}</span>${esc(t('h_'+k))}</span>`; };
+const barCls = h => h || 'green';
+const varCls = v => v>0 ? 'neg' : v<0 ? 'pos' : '';
+const issueMsg = i => t('m_'+i.code, {sheet:i.sheet||'', row:i.row||'', col:i.col||'', value:i.value||'', found:i.found||''});
+
+function pctBlock(x){
+  if(x.health_status===HEALTH.no_budget) return `<span class="badge red"><span aria-hidden="true">✕</span>${esc(t('no_budget_label'))}</span>`;
+  return x.usage_pct==null ? '-' : fmtPct(x.usage_pct);
+}
+function kpis(x){
+  return `<div class="kpis">
+    <div class="kpi"><div class="lbl">${esc(t('budget'))}</div><div class="val">${fmt(x.budget)}</div></div>
+    <div class="kpi"><div class="lbl">${esc(t('actual'))}</div><div class="val">${fmt(x.actual)}</div></div>
+    <div class="kpi"><div class="lbl">${esc(t('variance'))}</div><div class="val ${varCls(x.variance)}">${fmtSigned(x.variance)}${x.usage_pct!=null?` <span class="small muted">(${fmtPct(x.usage_pct-1).replace(/^(\d)/,'+$1')})</span>`:''}</div></div>
+  </div>`;
+}
+function bar(x){ const w = x.usage_pct==null ? (x.health_status===HEALTH.no_budget?100:0) : Math.min(100, x.usage_pct*100);
+  return `<div class="bar ${barCls(x.health_status)}" role="img" aria-label="${esc(t('usage'))} ${x.usage_pct==null?'-':fmtPct(x.usage_pct)}"><span style="width:${w}%"></span></div>`; }
+
+/* --- charts --- */
+const BRAND_COLOR = {WAG:'#0B3D70', QW:'#0E7490', JETX_MOTO:'#7C3AED'};
+function legendPair(){ return `<div class="legend"><span><i style="background:#9DB4CE"></i>${esc(t('ch_budget'))}</span><span><i style="background:var(--drt-blue)"></i>${esc(t('ch_actual'))}</span></div>`; }
+/** grouped bars: budget vs actual per item. items=[{label, href?, budget, actual, health_status}] */
+function chartPair(items){
+  const max = Math.max(1, ...items.map(i => Math.max(i.budget, i.actual)));
+  return legendPair() + items.map(i => {
+    const tag = i.href ? 'a' : 'div', h = i.href ? ` href="${i.href}"` : '';
+    return `<${tag} class="cr"${h}><div class="cl"><span class="nm">${esc(i.label)}</span>${i.health_status!==undefined ? badge(i.health_status) : ''}</div>
+      <div class="cb"><div class="trk"><div class="fill bud" style="width:${(i.budget/max*100).toFixed(2)}%"></div></div><span class="v">${fmt(i.budget)}</span></div>
+      <div class="cb"><div class="trk"><div class="fill act" style="width:${(i.actual/max*100).toFixed(2)}%"></div></div><span class="v">${fmt(i.actual)}</span></div></${tag}>`;
+  }).join('');
+}
+/** usage % bars coloured by health, with 90% / 100% marker lines */
+function chartUsage(items){
+  const maxPct = Math.max(1.2, ...items.map(i => i.usage_pct==null ? 0 : i.usage_pct));
+  const pos = r => (r/maxPct*100).toFixed(2)+'%';
+  return `<div class="legend"><span><i style="background:var(--st-green-bar)"></i>${esc(t('h_green'))}</span><span><i style="background:var(--st-yellow-bar)"></i>${esc(t('h_yellow'))}</span><span><i style="background:var(--st-red-bar)"></i>${esc(t('h_red'))}</span><span>┆ ${esc(t('ch_line90'))} / ${esc(t('ch_line100'))}</span></div>` +
+    items.map(i => {
+      const w = i.usage_pct==null ? (i.health_status===HEALTH.no_budget ? 100 : 0) : i.usage_pct/maxPct*100;
+      const val = i.health_status===HEALTH.no_budget ? t('no_budget_label') : (i.usage_pct==null ? '-' : fmtPct(i.usage_pct));
+      return `<a class="cr" href="${i.href}"><div class="cl"><span class="nm">${esc(i.label)}</span>${badge(i.health_status)}</div>
+        <div class="cb"><div class="trk"><div class="fill ${i.health_status||'green'}" style="width:${w.toFixed(2)}%"></div><div class="mark m90" style="left:${pos(CONFIG.warn_ratio)}"></div><div class="mark" style="left:${pos(CONFIG.over_ratio)}"></div></div><span class="v"><b>${esc(val)}</b></span></div></a>`; }).join('');
+}
+function chartShare(per){
+  const tot = per.reduce((s,p)=>s+p.actual,0) || 1;
+  const parts = per.filter(p => p.branches.length);
+  return `<div class="share" role="img" aria-label="${esc(t('ch_share_title'))}">${parts.map(p=>`<span style="width:${(p.actual/tot*100).toFixed(2)}%;background:${BRAND_COLOR[p.brand]}" title="${esc(brandName(p.brand))}"></span>`).join('')}</div>
+    <div class="legend">${parts.map(p=>`<span><i style="background:${BRAND_COLOR[p.brand]}"></i><b>${esc(brandName(p.brand))}</b> ${esc(t('ch_share_of',{pct:(p.actual/tot*100).toFixed(1)}))} · ${fmt(p.actual)}</span>`).join('')}</div>`;
+}
+function overviewCharts(all){
+  const per = all.per.filter(p => p.branches.length);
+  // branch usage across brands: ranking only (BR-09: no cross-brand category sums)
+  let rows = [];
+  for(const p of per) if(ui.chartBrand==='ALL' || ui.chartBrand===p.brand)
+    for(const b of p.branches) rows.push({label: (ui.chartBrand==='ALL' ? brandName(p.brand)+' · ' : '') + b.branch.branch_name, href:`#/brand/${p.brand}/branch/${encodeURIComponent(b.branch.branch_id)}`, ...b});
+  const rank = r => r.usage_pct==null ? (r.health_status===HEALTH.no_budget ? Infinity : -1) : r.usage_pct;
+  rows.sort((a,b) => rank(b)-rank(a));
+  const total = rows.length, shown = ui.showAll ? rows : rows.slice(0,10);
+  const chips = [['ALL', t('ch_all')], ...per.map(p => [p.brand, brandName(p.brand)])];
+  return `<div class="two" style="margin-bottom:12px">
+    <div class="card chart"><h2>${esc(t('ch_brand_title'))}</h2>${chartPair(per.map(p => ({label:brandName(p.brand), href:'#/brand/'+p.brand, budget:p.budget, actual:p.actual, health_status:p.health_status})))}
+      <h3 style="margin-top:14px">${esc(t('ch_share_title'))}</h3>${chartShare(per)}</div>
+    <div class="card chart"><h2>${esc(t('ch_usage_title'))}</h2>
+      <div class="chips" role="group">${chips.map(([k,l]) => `<button class="chip" data-act="chartBrand" data-brand="${k}" aria-pressed="${ui.chartBrand===k}">${esc(l)}</button>`).join('')}</div>
+      <div class="${ui.showAll?'scrollbox':''}">${chartUsage(shown)}</div>
+      ${total>10 ? `<button class="btn sec" style="margin-top:8px" data-act="toggleAll">${esc(ui.showAll ? t('ch_hide') : t('ch_showall',{n:total}))}</button>` : ''}</div></div>`;
+}
+
+/* --- views --- */
+function viewOverview(){
+  const all = Calc.all(); const any = all.per.some(p => p.branches.length);
+  let html = `<h1>${esc(t('overview_title'))}</h1>`;
+  if(ui.role===ROLE.Accounting) html += pendingBanners();
+  if(!any){
+    html += `<div class="card empty"><h2>${esc(t('empty_title'))}</h2><p class="muted">${esc(t('empty_body'))}</p>${
+      ui.role===ROLE.Accounting ? `<p><a class="btn" href="#/import">${esc(t('go_import'))}</a></p><p class="small muted">${esc(t('empty_acc_hint'))}</p>` : ''}</div>`;
+    return html;
+  }
+  const lastAll = all.per.map(p=>p.last).filter(Boolean).sort().pop();
+  html += `<div class="card big" style="margin-bottom:12px"><div class="row"><h2>${esc(t('all_brands'))}</h2><span class="spacer"></span>${badge(all.health_status)}</div>
+    ${kpis(all)}${bar(all)}<div class="small muted" style="margin-top:8px">${esc(t('last_data'))}: ${esc(fmtDT(lastAll))} · ${esc(t('thb'))}</div></div>`;
+  html += overviewCharts(all);
+  html += `<div class="grid brands">` + all.per.map(p => {
+    if(!p.branches.length) return `<div class="card"><div class="row"><h2>${esc(brandName(p.brand))}</h2></div><p class="muted">${esc(t('no_confirmed_brand'))}</p></div>`;
+    const over = p.branches.filter(b => b.health_status===HEALTH.red || b.health_status===HEALTH.no_budget).length;
+    const near = p.branches.filter(b => b.health_status===HEALTH.yellow).length;
+    return `<a class="card" href="#/brand/${p.brand}" style="text-decoration:none;color:inherit;display:block">
+      <div class="row"><h2>${esc(brandName(p.brand))}</h2><span class="spacer"></span>${badge(p.health_status)}</div>
+      ${kpis(p)}${bar(p)}
+      <div class="small muted" style="margin-top:8px">${esc(t('count_branches',{n:p.branches.length}))}${over?` · <b>${esc(t('count_over',{n:over}))}</b>`:''}${near?` · ${esc(t('count_near',{n:near}))}`:''}<br>${esc(t('last_data'))}: ${esc(fmtDT(p.last))}</div>
+      <div style="margin-top:8px;color:var(--drt-blue);font-weight:500">${esc(t('open'))} →</div></a>`;
+  }).join('') + `</div>`;
+  return html;
+}
+function pendingBanners(){
+  return BRANDS.map(b => { const d = Store.draftFor(b.brand_id); if(!d) return '';
+    return `<div class="banner warn row"><span>${esc(t('pending_banner',{brand:brandName(b.brand_id), file:d.file_name}))}</span><span class="spacer"></span><a href="#/import" data-act="goReview" data-brand="${b.brand_id}">${esc(t('review'))}</a></div>`; }).join('');
+}
+
+function viewBrand(brand){
+  const p = Calc.brand(brand);
+  let html = `<div class="crumbs"><a href="#/">${esc(t('back_overview'))}</a> / ${esc(brandName(brand))}</div><h1>${esc(brandName(brand))}</h1>`;
+  if(!p.branches.length) return html + `<div class="card empty"><h2>${esc(t('empty_title'))}</h2><p class="muted">${esc(t('empty_body'))}</p></div>`;
+  html += `<div class="card big" style="margin:12px 0">${kpis(p)}${bar(p)}<div class="row small muted" style="margin-top:8px"><span>${esc(t('last_data'))}: ${esc(fmtDT(p.last))}</span><span class="spacer"></span>${badge(p.health_status)}</div></div>`;
+  html += `<div class="two" style="margin-bottom:12px"><div class="card chart"><h2>${esc(t('ch_usage_title'))}</h2><div class="scrollbox">${chartUsage(p.branches.slice().sort((a,b)=>(b.usage_pct??-1)-(a.usage_pct??-1)).map(b=>({label:b.branch.branch_name, href:`#/brand/${brand}/branch/${encodeURIComponent(b.branch.branch_id)}`, ...b})))}</div></div>
+    <div class="card chart"><h2>${esc(t('ch_branch_title'))}</h2><div class="scrollbox">${chartPair(p.branches.slice().sort((a,b)=>b.budget-a.budget).map(b=>({label:b.branch.branch_name, href:`#/brand/${brand}/branch/${encodeURIComponent(b.branch.branch_id)}`, budget:b.budget, actual:b.actual, health_status:b.health_status})))}</div></div></div>`;
+  html += `<div class="row" style="margin-bottom:10px"><input type="search" id="q" placeholder="${esc(t('search'))}" aria-label="${esc(t('search'))}" value="${esc(ui.search)}">
+    <label class="small muted">${esc(t('sort'))} <select id="sort"><option value="usage"${ui.sort==='usage'?' selected':''}>${esc(t('sort_usage'))}</option><option value="variance"${ui.sort==='variance'?' selected':''}>${esc(t('sort_variance'))}</option><option value="name"${ui.sort==='name'?' selected':''}>${esc(t('sort_name'))}</option></select></label></div>`;
+  html += `<div id="branchList"></div>`;
+  return html;
+}
+function branchListHTML(brand){
+  const q = normName(ui.search);
+  let rows = Calc.branches(brand).filter(r => !q || normName(r.branch.branch_name).includes(q) || normName(r.branch.branch_code||'').includes(q));
+  const rank = r => r.usage_pct==null ? (r.health_status===HEALTH.no_budget ? Infinity : -1) : r.usage_pct;
+  rows.sort(ui.sort==='name' ? (a,b)=>a.branch.branch_name.localeCompare(b.branch.branch_name,'th') : ui.sort==='variance' ? (a,b)=>b.variance-a.variance : (a,b)=>rank(b)-rank(a));
+  if(!rows.length) return `<div class="card empty muted">${esc(t('no_branches'))}</div>`;
+  return `<div class="tblwrap"><table class="stack"><thead><tr><th>${esc(t('branch'))}</th><th class="num">${esc(t('budget'))}</th><th class="num">${esc(t('actual'))}</th><th class="num">${esc(t('variance'))}</th><th class="num">${esc(t('usage'))}</th><th></th></tr></thead><tbody>` +
+    rows.map(r => `<tr class="link" tabindex="0" data-href="#/brand/${brand}/branch/${esc(r.branch.branch_id)}">
+      <td class="first"><a href="#/brand/${brand}/branch/${esc(r.branch.branch_id)}">${esc(r.branch.branch_name)}</a>${r.branch.branch_code?` <span class="small muted">${esc(r.branch.branch_code)}</span>`:''}</td>
+      <td class="num" data-label="${esc(t('budget'))}">${fmt(r.budget)}</td><td class="num" data-label="${esc(t('actual'))}">${fmt(r.actual)}</td>
+      <td class="num ${varCls(r.variance)}" data-label="${esc(t('variance'))}">${fmtSigned(r.variance)}</td>
+      <td class="num" data-label="${esc(t('usage'))}">${pctBlock(r)}</td><td data-label="">${r.health_status===HEALTH.no_budget?'':badge(r.health_status)}</td></tr>`).join('') + `</tbody></table></div>`;
+}
+
+function viewBranch(brand, id){
+  const r = Calc.branches(brand).find(x => x.branch.branch_id===id);
+  let html = `<div class="crumbs"><a href="#/">${esc(t('back_overview'))}</a> / <a href="#/brand/${brand}">${esc(brandName(brand))}</a> / ${esc(r?r.branch.branch_name:'')}</div>`;
+  if(!r) return html + `<div class="card empty muted">${esc(t('no_branches'))}</div>`;
+  html += `<h1>${esc(r.branch.branch_name)}</h1><div class="small muted">${r.branch.branch_code?esc(t('branch_code'))+': '+esc(r.branch.branch_code)+' · ':''}${esc(brandName(brand))}</div>
+    <div class="card big" style="margin:12px 0"><div class="row"><span class="spacer"></span>${badge(r.health_status)}</div>${kpis(r)}${bar(r)}</div>`;
+  html += `<div class="card chart" style="margin-bottom:12px"><h2>${esc(t('ch_cat_title'))}</h2>${chartPair(r.lines.map(l=>({label:l.category?l.category.category_name:'?', budget:l.budget, actual:l.actual, health_status:l.health_status})))}</div>`;
+  html += `<div class="tblwrap"><table class="stack"><thead><tr><th>${esc(t('category'))}</th><th class="num">${esc(t('budget'))}</th><th class="num">${esc(t('actual'))}</th><th class="num">${esc(t('variance'))}</th><th class="num">${esc(t('usage'))}</th><th></th></tr></thead><tbody>` +
+    r.lines.map(l => `<tr><td class="first">${esc(l.category?l.category.category_name:'?')}</td>
+      <td class="num" data-label="${esc(t('budget'))}">${fmt(l.budget)}</td><td class="num" data-label="${esc(t('actual'))}">${fmt(l.actual)}</td>
+      <td class="num ${varCls(l.variance)}" data-label="${esc(t('variance'))}">${fmtSigned(l.variance)}</td>
+      <td class="num" data-label="${esc(t('usage'))}">${pctBlock(l)}</td><td data-label="">${l.health_status===HEALTH.no_budget?'':badge(l.health_status)}</td></tr>`).join('') +
+    `</tbody><tfoot><tr><td class="first">${esc(t('total'))}</td><td class="num" data-label="${esc(t('budget'))}">${fmt(r.budget)}</td><td class="num" data-label="${esc(t('actual'))}">${fmt(r.actual)}</td><td class="num ${varCls(r.variance)}" data-label="${esc(t('variance'))}">${fmtSigned(r.variance)}</td><td class="num" data-label="${esc(t('usage'))}">${pctBlock(r)}</td><td></td></tr></tfoot></table></div>`;
+  return html;
+}
+
+function viewImport(){
+  if(ui.role!==ROLE.Accounting) return `<h1>${esc(t('import_title'))}</h1><div class="banner info">${esc(t('only_accounting'))}</div>`;
+  const draft = Store.draftFor(ui.importBrand);
+  let html = `<h1>${esc(t('import_title'))}</h1>`;
+  if(ui.notice){ html += `<div class="banner ${ui.notice.kind}">${esc(ui.notice.text)}</div>`; }
+  html += `<div class="card" style="margin:12px 0"><div class="row">
+    <label>${esc(t('pick_brand'))} <select id="impBrand">${BRANDS.map(b=>`<option value="${b.brand_id}"${b.brand_id===ui.importBrand?' selected':''}>${esc(brandName(b.brand_id))}</option>`).join('')}</select></label>
+    <label class="drop" style="flex:1;min-width:240px;cursor:pointer">${esc(t('pick_file'))}<br><input type="file" id="impFile" accept=".xlsx"></label></div>
+    ${draft && !ui.previewBatch ? `<p class="small muted">${esc(t('other_draft'))}</p>` : ''}
+    ${ui.loading ? `<p>${esc(t('reading'))}</p>` : ''}</div>`;
+  if(ui.rejection){
+    html += `<div class="banner err"><b>${esc(t('rejected'))}</b><ul class="issues">${ui.rejection.map(i=>`<li>${esc(issueMsg(i))}</li>`).join('')}</ul></div>`;
+  }
+  const bid = ui.previewBatch || (draft && draft.batch_id);
+  const batch = bid && Store.batches().find(b => b.batch_id===bid && b.status===BATCH_STATUS.draft);
+  if(batch){
+    const p = Store.draftPayload(batch.batch_id); const canConfirm = batch.error_count===0;
+    html += `<div class="card" style="margin-bottom:12px"><h2>${esc(t('preview'))} — ${esc(brandName(batch.brand_id))}</h2>
+      <div class="row" style="margin:12px 0">
+        <div class="stat"><span class="small muted">${esc(t('s_file'))}</span><b style="font-size:1rem;word-break:break-all">${esc(batch.file_name)}</b></div>
+        <div class="stat"><span class="small muted">${esc(t('s_branches'))}</span><b>${batch.branch_count}</b></div>
+        <div class="stat"><span class="small muted">${esc(t('s_new'))}</span><b>${p.new_branch_count}</b></div>
+        <div class="stat"><span class="small muted">${esc(t('s_cats'))}</span><b>${p.categories.length}</b></div>
+        <div class="stat"><span class="small muted">${esc(t('s_errors'))}</span><b class="${batch.error_count?'neg':''}">${batch.error_count}</b></div>
+        <div class="stat"><span class="small muted">${esc(t('s_warnings'))}</span><b>${batch.warning_count}</b></div></div>
+      ${issuesHTML(p.issues)}
+      <div class="tblwrap tblscroll" style="margin:12px 0;max-height:360px;overflow:auto"><table><thead><tr><th>${esc(t('branch'))}</th><th class="num">${esc(t('budget'))}</th><th class="num">${esc(t('actual'))}</th><th></th></tr></thead><tbody>${
+        p.rows.map(r => { const tb = Object.values(r.lines).reduce((s,l)=>s+l.budget_amount,0), ta = Object.values(r.lines).reduce((s,l)=>s+l.actual_amount,0);
+          return `<tr><td>${esc(r.branch_name)} ${r.branch_code?`<span class="small muted">${esc(r.branch_code)}</span>`:''}</td><td class="num">${fmt(tb)}</td><td class="num">${fmt(ta)}</td><td>${r.is_new?`<span class="badge new">${esc(t('new_tag'))}</span>`:''}</td></tr>`; }).join('')}</tbody></table></div>
+      ${canConfirm ? '' : `<div class="banner err">${esc(t('confirm_blocked'))}</div>`}
+      <div class="row"><button class="btn" data-act="confirm" data-id="${esc(batch.batch_id)}"${canConfirm?'':' disabled'}>${esc(t('confirm'))}</button>
+      <button class="btn warn" data-act="discard" data-id="${esc(batch.batch_id)}">${esc(t('discard'))}</button></div></div>`;
+  }
+  html += `<div class="card"><h2>${esc(t('data_tools'))}</h2><p class="small muted">${esc(t('local_note'))}</p>
+    <div class="row"><button class="btn sec" data-act="export">${esc(t('export_json'))}</button>
+    <label class="btn sec" style="display:inline-flex;align-items:center">${esc(t('import_json'))}<input type="file" id="jsonFile" accept=".json,application/json" class="sr"></label>
+    <button class="btn sec" data-act="sample">${esc(t('load_sample'))}</button><button class="btn warn" data-act="clear">${esc(t('clear_all'))}</button></div>
+    <p class="small muted">${esc(t('sample_note'))}</p></div>`;
+  return html;
+}
+function issuesHTML(issues){
+  if(!issues.length) return `<div class="banner ok">${esc(t('no_issues'))}</div>`;
+  const order = {error:0, warning:1, info:2}; const sorted = issues.slice().sort((a,b)=>order[a.severity]-order[b.severity]);
+  const LIMIT = 60; const shown = sorted.slice(0, LIMIT);
+  return `<h3>${esc(t('issues'))}</h3><ul class="issues">${shown.map(i=>`<li><span class="sev ${i.severity}">${esc(t('sev_'+i.severity))}</span>${esc(issueMsg(i))}</li>`).join('')}${sorted.length>LIMIT?`<li class="muted">${esc(t('more_issues',{n:sorted.length-LIMIT}))}</li>`:''}</ul>`;
+}
+
+/* --- shell + router --- */
+function renderChrome(){
+  document.documentElement.lang = ui.lang;
+  document.getElementById('appname').textContent = t('app');
+  const h = location.hash || '#/';
+  const nav = [['#/', t('nav_overview')]]; if(ui.role===ROLE.Accounting) nav.push(['#/import', t('nav_import')]);
+  document.getElementById('nav').innerHTML = nav.map(([href,label]) => `<a href="${href}" class="${(href==='#/'? (h==='#/'||h.startsWith('#/brand')) : h.startsWith(href))?'on':''}">${esc(label)}</a>`).join('');
+  document.getElementById('roleSeg').innerHTML = Object.values(ROLE).map(r => `<button data-role="${r}" aria-pressed="${ui.role===r}" title="${esc(t('role_note'))}">${esc(t('role_'+r))}</button>`).join('');
+  document.getElementById('langSeg').innerHTML = ['th','en'].map(l => `<button data-lang="${l}" aria-pressed="${ui.lang===l}">${l.toUpperCase()}</button>`).join('');
+  document.getElementById('foot').innerHTML = `<p>${esc(t('local_note'))}</p><p>${esc(t('role_note'))}</p>`;
+}
+function render(){
+  renderChrome();
+  const parts = (location.hash || '#/').replace(/^#\/?/,'').split('/').filter(Boolean);
+  const app = document.getElementById('app'); let html;
+  if(parts[0]==='import') html = viewImport();
+  else if(parts[0]==='brand' && Object.values(BRAND_ID).includes(parts[1])){
+    html = parts[2]==='branch' && parts[3] ? viewBranch(parts[1], decodeURIComponent(parts[3])) : viewBrand(parts[1]);
+  } else html = viewOverview();
+  app.innerHTML = html;
+  if(parts[0]==='brand' && parts[2]!=='branch') { const l = document.getElementById('branchList'); if(l) l.innerHTML = branchListHTML(parts[1]); }
+}
+const toast = (kind, text) => { ui.notice = {kind, text}; };
+
+async function handleFile(file){
+  ui.rejection = null; ui.previewBatch = null; ui.notice = null;
+  if(!file) return;
+  if(file.size > CONFIG.max_file_bytes){ ui.rejection = [{code:'too_big'}]; return render(); }
+  ui.loading = true; render();
+  try{
+    const all = await readXlsx(await file.arrayBuffer());
+    const picked = pickSheets(all);
+    const res = analyzeSheets({budget:picked.budget, actual:picked.actual}, Store.existingFor(ui.importBrand));
+    if(res.fatal){ res.issues.filter(i=>i.fatal||i.severity==='error').forEach(i => { if(i.code==='sheet_missing') i.found = picked.names.join(', ') || '-'; }); ui.rejection = res.issues.filter(i=>i.fatal); }
+    else ui.previewBatch = Store.createDraft(ui.importBrand, file.name, res).batch_id;
+  }catch(e){ ui.rejection = [{code:'not_xlsx'}]; }
+  ui.loading = false; render();
+}
+
+document.addEventListener('click', e => {
+  const roleBtn = e.target.closest('[data-role]'); if(roleBtn){ ui.role = roleBtn.dataset.role; savePrefs(); if(ui.role!==ROLE.Accounting && (location.hash||'').startsWith('#/import')) location.hash = '#/'; return render(); }
+  const langBtn = e.target.closest('[data-lang]'); if(langBtn){ ui.lang = langBtn.dataset.lang; savePrefs(); return render(); }
+  const row = e.target.closest('tr[data-href]'); if(row && !e.target.closest('a')){ location.hash = row.dataset.href; return; }
+  const b = e.target.closest('[data-act]'); if(!b) return;
+  const act = b.dataset.act;
+  if(act==='goReview'){ ui.importBrand = b.dataset.brand; ui.previewBatch = null; savePrefs(); }
+  else if(act==='confirm'){ try{ Store.confirmDraft(b.dataset.id); ui.previewBatch=null; toast('ok', t('confirmed_ok')); }catch(err){ toast('err', String(err.message)); } render(); }
+  else if(act==='discard'){ Store.discardDraft(b.dataset.id); ui.previewBatch=null; toast('info', t('discarded_ok')); render(); }
+  else if(act==='chartBrand'){ ui.chartBrand = b.dataset.brand; ui.showAll = false; render(); }
+  else if(act==='toggleAll'){ ui.showAll = !ui.showAll; render(); }
+  else if(act==='export'){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([Store.exportJSON()], {type:'application/json'}));
+    a.download = 'capex-backup-'+new Date().toISOString().slice(0,10)+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 1000); }
+  else if(act==='sample'){ loadSample(); toast('ok', t('sample_loaded')); render(); }
+  else if(act==='clear'){ if(confirm(t('confirm_clear'))){ Store.reset(); ui.previewBatch=null; ui.rejection=null; ui.notice=null; render(); } }
+});
+document.addEventListener('keydown', e => { if(e.key==='Enter'){ const row = e.target.closest && e.target.closest('tr[data-href]'); if(row) location.hash = row.dataset.href; } });
+document.addEventListener('change', e => {
+  if(e.target.id==='impBrand'){ ui.importBrand = e.target.value; ui.previewBatch = null; ui.rejection = null; ui.notice = null; savePrefs(); render(); }
+  else if(e.target.id==='impFile'){ handleFile(e.target.files[0]); }
+  else if(e.target.id==='sort'){ ui.sort = e.target.value; render(); }
+  else if(e.target.id==='jsonFile'){
+    const f = e.target.files[0]; if(!f) return;
+    if(!confirm(t('confirm_restore'))){ e.target.value=''; return; }
+    f.text().then(txt => { try{ Store.importJSON(txt); toast('ok', t('restore_ok')); }catch(err){ toast('err', t('restore_bad')); } render(); });
+  }
+});
+document.addEventListener('input', e => { if(e.target.id==='q'){ ui.search = e.target.value; const parts=(location.hash||'').replace(/^#\/?/,'').split('/'); const l = document.getElementById('branchList'); if(l) l.innerHTML = branchListHTML(parts[1]); } });
+window.addEventListener('hashchange', () => { ui.notice = (location.hash||'').startsWith('#/import') ? ui.notice : null; render(); });
+
+/* --- sample data (fake numbers; goes through the same validate+confirm pipeline) --- */
+function sampleSheets(brand){
+  const cats = {WAG:['งานโครงสร้าง','งานระบบไฟฟ้า','เครื่องล้างรถ','ป้ายและตกแต่ง'], QW:['ก่อสร้าง','อุปกรณ์','ระบบน้ำ'], JETX_MOTO:['ก่อสร้าง','เครื่องมือ','ตกแต่ง','ระบบไฟฟ้า','ป้าย']}[brand];
+  const names = {WAG:['รังสิต','บางนา','เชียงใหม่ นิมมาน','ขอนแก่น','หาดใหญ่','พระราม 2','ระยอง'], QW:['ลาดพร้าว','สุขุมวิท 71','โคราช','อุดรธานี','ภูเก็ต'], JETX_MOTO:['แจ้งวัฒนะ','บางแค','พัทยา','สระบุรี']}[brand];
+  const mk = (actual) => [['branch_code','branch_name',...cats], ...names.map((n,i) => [brand+'-'+String(i+1).padStart(3,'0'), n, ...cats.map((c,j) => {
+      const base = (1+((i*7+j*3)%9))*100000 + 250000; return actual ? Math.round(base*[0.55,0.85,0.95,1.0,1.08,0.7,1.25][(i+j)%7]) : base; })])];
+  return {budget:mk(false), actual:mk(true)};
+}
+function loadSample(){
+  for(const b of BRANDS){ const res = analyzeSheets(sampleSheets(b.brand_id), Store.existingFor(b.brand_id));
+    const batch = Store.createDraft(b.brand_id, 'sample-'+b.brand_id.toLowerCase()+'.xlsx', res); Store.confirmDraft(batch.batch_id); }
+}
+
+/* --- boot + test hooks --- */
+Store.init();
+// demo mode: index.html?demo seeds FAKE sample data once when the store is empty
+if(new URLSearchParams(location.search).has('demo') && !Store.hasConfirmedData()) loadSample();
+window.DRT = {BRAND_ID, BATCH_STATUS, ROLE, HEALTH, CONFIG, classify, analyzeSheets, readXlsx, pickSheets, Store, Calc, sampleSheets, loadSample};
+render();
+</script>
+</body>
+</html>
